@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>VistoriMob | Orçamento por Etapas</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+  body { font-family: Arial, sans-serif; margin:0; background:#f4f4f4; }
+  header { background:#0d6efd; color:#fff; padding:20px; text-align:center; }
+  .step { background:#fff; margin:15px; padding:20px; border-radius:8px; display:none; }
+  .active { display:block; }
+  label { display:block; margin-top:15px; font-weight:bold; }
+  input, select, textarea { width:100%; padding:12px; margin-top:8px; border:1px solid #ccc; border-radius:6px; box-sizing:border-box; }
+  input[readonly] { background:#eee; }
+  textarea { height:100px; resize:vertical; }
+  button { padding:15px; background:#0d6efd; color:#fff; border:none; border-radius:6px; font-size:18px; margin:10px 5px; cursor:pointer; }
+  .btn-nav { width:48%; }
+  .btn-primary { background:#28a745; }
+  .btn-cancel { background:#dc3545; }
+  .btn-warning { background:#ffc107; color:#000; }
+  #currentClientDiv { text-align:center; padding:15px; background:#e9ecef; font-weight:bold; font-size:1.1em; }
+  .progress { text-align:center; margin:15px; font-weight:bold; color:#0d6efd; }
+  .conditional { margin-top:20px; padding:15px; background:#f8f9fa; border-radius:6px; display:none; }
+  .info-text { font-size:0.95em; color:#555; margin-top:8px; font-weight:normal; }
+  .horario-note { background:#fff3cd; padding:15px; border-radius:6px; margin-bottom:20px; text-align:center; font-weight:bold; color:#856404; }
+  .preview { font-weight:bold; color:#0d6efd; margin-top:10px; font-size:1.1em; }
+  .client-stats { background:#e7f3ff; padding:10px; border-radius:6px; margin:10px 0; }
+  .client-item { background:#f8f9fa; padding:10px; margin:10px 0; border-radius:6px; border-left:4px solid #0d6efd; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>VistoriMob</h1>
+  <p>📲 WhatsApp: (27) 99902-4038</p>
+</header>
+
+<div id="currentClientDiv">
+  <strong>Cliente:</strong> <span id="currentClientSpan">Novo Cliente</span>
+</div>
+
+<div class="progress" id="progress">Etapa 1 de 4 – Dados da Imobiliária</div>
+
+<div id="step1" class="step active">
+  <h2>Dados da Imobiliária</h2>
+  <label>Telefone</label>
+  <input id="telefone" placeholder="(27) 99999-9999" onblur="autoRegisterClient()">
+  <div id="newClientFields" style="display:none;">
+    <label>Nome da Imobiliária</label>
+    <input id="imobiliaria" placeholder="Nome da imobiliária">
+    <label>Endereço da Imobiliária</label>
+    <input id="endImobiliaria" placeholder="Endereço completo">
+  </div>
+  <div id="existingClientInfo" style="display:none; background:#d4edda; padding:15px; border-radius:6px; margin-top:15px;">
+    <p><strong>✅ Cliente Cadastrado!</strong></p>
+    <p id="clientInfoDisplay"></p>
+  </div>
+  <div style="margin-top:30px; text-align:center;">
+    <button class="btn-nav btn-primary" onclick="nextStep(1)">Avançar ➡️</button>
+  </div>
+</div>
+
+<div id="step2" class="step">
+  <h2>Endereço do Imóvel</h2>
+  <label>Endereço</label>
+  <input id="endImovel">
+  <label>Edifício</label>
+  <input id="edificio">
+  <label>Apartamento</label>
+  <input id="apto">
+  <label>Bloco</label>
+  <input id="bloco">
+  <label>Distância da Imobiliária até o Imóvel (KM)</label>
+  <input type="number" id="km" min="0" value="0" step="0.1">
+  <p class="info-text" style="color:red;">⚠️ Somente distâncias acima de 10 km terão acréscimo de R$ 2,00 por km excedente.</p>
+  <div style="text-align:center;">
+    <button class="btn-nav" onclick="prevStep(2)">⬅️ Voltar</button>
+    <button class="btn-nav btn-primary" onclick="nextStep(2)">Avançar ➡️</button>
+  </div>
+</div>
+
+<div id="step3" class="step">
+  <h2>Seleção de Serviços</h2>
+  
+  <div class="horario-note">
+    📅 Horário de vistorias e serviços: a partir das 14:00, de segunda a sexta-feira.
+  </div>
+
+  <label><input type="checkbox" id="chkVistoria" onchange="toggleVistoria()"> Vistoria</label>
+  <div id="vistoriaFields" class="conditional">
+    <label>Tipo de Vistoria</label>
+    <select id="tipoVistoria">
+      <option value="entrada">Vistoria de Entrada</option>
+      <option value="saida_com_laudo">Vistoria de Saída com Laudo da Vistoria de Entrada</option>
+      <option value="saida_sem_laudo">Vistoria de Saída sem Laudo da Vistoria de Entrada</option>
+    </select>
+    <label>Metros Quadrados</label>
+    <input type="number" id="metros" min="0" step="0.01" oninput="updateVistoriaPreview()">
+    <label>Imóvel Mobiliado?</label>
+    <select id="mobiliado" onchange="updateVistoriaPreview()">
+      <option value="0">Não</option>
+      <option value="50">Sim (+R$50)</option>
+    </select>
+    <div id="vistoriaPreview" class="preview"></div>
+  </div>
+
+  <label><input type="checkbox" id="chkFotos" onchange="toggleFotos()"> Fotos do Imóvel</label>
+  <div id="fotosFields" class="conditional">
+    <label>Quantidade de Cômodos a Fotografar</label>
+    <input type="number" id="comodos" min="0" oninput="updateFotosPreview()">
+    <label>Descreva quais cômodos (opcional)</label>
+    <textarea id="comodosDesc" placeholder="Ex.: sala, 2 quartos, cozinha, banheiro..."></textarea>
+    <div id="fotosPreview" class="preview"></div>
+  </div>
+
+  <label><input type="checkbox" id="chkDrone" onchange="toggleDrone()"> Filmagem Aérea com Drone</label>
+  <div class="info-text">R$ 180,00 por serviço completo. Se combinado com Fotos do Imóvel, desconto para R$ 120,00 (combo).</div>
+  <div class="info-text" id="droneWarning" style="display:none;">Apenas gravação aérea externa. Não inclui fotos internas do imóvel.</div>
+
+  <label><input type="checkbox" id="chkFilm" onchange="toggleFilm()"> Filmmaker</label>
+  <div class="info-text">R$ 150,00 por minuto completo. Cálculo proporcional ao tempo informado (ex.: 1:30 = R$ 225,00).</div>
+  <div id="filmFields" class="conditional">
+    <label>Tempo desejado de vídeo (MM:SS)</label>
+    <input type="text" id="filmTempo" placeholder="00:00" maxlength="5" oninput="formatAndUpdateFilmPreview(this)">
+    <div id="filmPreview" class="preview"></div>
+  </div>
+
+  <div style="text-align:center; margin-top:30px;">
+    <button class="btn-nav" onclick="prevStep(3)">⬅️ Voltar</button>
+    <button class="btn-nav btn-primary" onclick="nextStep(3)">Avançar ➡️</button>
+  </div>
+</div>
+
+<div id="step4" class="step">
+  <h2>Resumo do Orçamento</h2>
+  <div id="resultado"></div>
+  <div style="text-align:center; margin-top:30px;">
+    <button class="btn-nav" onclick="prevStep(4)">⬅️ Voltar</button>
+    <button class="btn-nav btn-cancel" onclick="cancelarOrcamento()">Cancelar Orçamento</button>
+    <button class="btn-primary" style="width:98%;" onclick="enviarWhats()">Aceitar e Enviar Orçamento 📲</button>
+  </div>
+</div>
+
+<section id="adminAccess" style="margin:15px; padding:15px; background:#fff; border-radius:8px;">
+  <h2>Acesso Admin</h2>
+  <input type="password" id="adminPass" placeholder="Senha">
+  <button onclick="enterAdmin()">Entrar</button>
+</section>
+
+<section id="adminPanel" style="display:none; margin:15px; padding:15px; background:#fff; border-radius:8px;">
+  <h2>Modo Admin – Gerenciar Clientes</h2>
+  
+  <h3>Clientes Cadastrados</h3>
+  <div id="clientList"></div>
+
+  <h3>Estatísticas Gerais</h3>
+  <button class="btn-warning" onclick="resetAllStats()">🔄 Reiniciar Contadores de Todos os Clientes</button>
+
+  <div style="margin-top:30px;">
+    <button onclick="exitAdminMode()">Sair do Modo Admin</button>
+  </div>
+</section>
+
+<script>
+const ADMIN_PASSWORD = "vistorimob";
+
+let clients = [];
+let currentClient = null;
+let resumo = "";
+let total = 0;
+
+const elements = {
+  km: document.getElementById('km'),
+  metros: document.getElementById('metros'),
+  mobiliado: document.getElementById('mobiliado'),
+  tipoVistoria: document.getElementById('tipoVistoria'),
+  comodos: document.getElementById('comodos'),
+  comodosDesc: document.getElementById('comodosDesc'),
+  filmTempo: document.getElementById('filmTempo'),
+  chkVistoria: document.getElementById('chkVistoria'),
+  chkFotos: document.getElementById('chkFotos'),
+  chkDrone: document.getElementById('chkDrone'),
+  chkFilm: document.getElementById('chkFilm'),
+  imobiliaria: document.getElementById('imobiliaria'),
+  telefone: document.getElementById('telefone'),
+  endImobiliaria: document.getElementById('endImobiliaria'),
+  endImovel: document.getElementById('endImovel'),
+  edificio: document.getElementById('edificio'),
+  apto: document.getElementById('apto'),
+  bloco: document.getElementById('bloco')
+};
+
+function normalizePhone(phone) {
+  return phone.replace(/\D/g, '');
+}
+
+function getCurrentMonthYear() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function autoRegisterClient() {
+  let phone = elements.telefone.value.trim();
+  if (!phone) {
+    document.getElementById('newClientFields').style.display = 'none';
+    document.getElementById('existingClientInfo').style.display = 'none';
+    currentClient = null;
+    updateCurrentDisplays();
+    return;
+  }
+  
+  phone = normalizePhone(phone);
+  const found = clients.find(c => normalizePhone(c.telefone || '') === phone);
+  
+  if (found) {
+    // Cliente existente
+    currentClient = found;
+    document.getElementById('newClientFields').style.display = 'none';
+    document.getElementById('existingClientInfo').style.display = 'block';
+    document.getElementById('clientInfoDisplay').innerHTML = 
+      `<strong>${currentClient.name}</strong><br>` +
+      `Endereço: ${currentClient.endereco}`;
+  } else {
+    // Novo cliente - mostrar campos
+    currentClient = null;
+    document.getElementById('newClientFields').style.display = 'block';
+    document.getElementById('existingClientInfo').style.display = 'none';
+  }
+  
+  updateCurrentDisplays();
+}
+
+let currentStep = 1;
+function showStep(n) {
+  document.querySelectorAll('.step').forEach(s => s.classList.remove('active'));
+  document.getElementById('step' + n).classList.add('active');
+  document.getElementById('progress').textContent = `Etapa ${n} de 4 – ${document.querySelector('#step' + n + ' h2').textContent}`;
+}
+
+function nextStep(from) {
+  if (from === 1) {
+    const phone = normalizePhone(elements.telefone.value.trim());
+    if (!phone) return alert('Telefone obrigatório');
+    
+    // Se é cliente novo, validar e cadastrar
+    if (!currentClient) {
+      const name = elements.imobiliaria.value.trim();
+      const endereco = elements.endImobiliaria.value.trim();
+      
+      if (!name) return alert('Nome da imobiliária obrigatório');
+      if (!endereco) return alert('Endereço da imobiliária obrigatório');
+      
+      // Criar novo cliente
+      currentClient = {
+        name: name,
+        telefone: elements.telefone.value.trim(),
+        endereco: endereco,
+        type: 'avista', // Tipo padrão
+        vistoriasMonth: {},
+        vistoriasYear: {}
+      };
+      
+      clients.push(currentClient);
+      localStorage.setItem("vistorimob_clients", JSON.stringify(clients));
+      alert('✅ Cliente cadastrado com sucesso!');
+    }
+  }
+  
+  if (from === 2 && !elements.endImovel.value.trim()) return alert('Endereço do imóvel obrigatório');
+  if (from === 3) {
+    if (elements.chkFilm.checked && !elements.filmTempo.value.match(/^\d{2}:\d{2}$/)) {
+      return alert('Para o serviço Filmmaker, informe o tempo no formato MM:SS (ex.: 01:30).');
+    }
+    calcular();
+  }
+  currentStep++;
+  showStep(currentStep);
+}
+
+function prevStep(from) {
+  currentStep--;
+  showStep(currentStep);
+}
+
+function cancelarOrcamento() {
+  if (confirm('Tem certeza que deseja cancelar o orçamento? Todos os dados serão perdidos.')) {
+    document.querySelectorAll('input, textarea, select').forEach(el => {
+      if (el.id !== 'adminPass') el.value = '';
+    });
+    document.querySelectorAll('input[type=checkbox]').forEach(el => el.checked = false);
+    document.querySelectorAll('.conditional').forEach(el => el.style.display = 'none');
+    document.getElementById('newClientFields').style.display = 'none';
+    document.getElementById('existingClientInfo').style.display = 'none';
+    currentStep = 1;
+    showStep(1);
+    resumo = '';
+    total = 0;
+    document.getElementById('resultado').innerHTML = '';
+    currentClient = null;
+    updateCurrentDisplays();
+  }
+}
+
+function toggleVistoria() {
+  document.getElementById('vistoriaFields').style.display = elements.chkVistoria.checked ? 'block' : 'none';
+}
+
+function toggleFotos() {
+  document.getElementById('fotosFields').style.display = elements.chkFotos.checked ? 'block' : 'none';
+  updateDroneWarning();
+}
+
+function toggleDrone() {
+  updateDroneWarning();
+}
+
+function toggleFilm() {
+  document.getElementById('filmFields').style.display = elements.chkFilm.checked ? 'block' : 'none';
+}
+
+function updateDroneWarning() {
+  const droneWarning = document.getElementById('droneWarning');
+  const droneChecked = elements.chkDrone.checked;
+  const fotosChecked = elements.chkFotos.checked;
+  
+  if (droneChecked && !fotosChecked) {
+    droneWarning.style.display = 'block';
+  } else {
+    droneWarning.style.display = 'none';
+  }
+}
+
+function formatAndUpdateFilmPreview(input) {
+  let value = input.value.replace(/\D/g, '');
+  if (value.length > 4) value = value.slice(0, 4);
+  if (value.length > 2) value = value.slice(0, 2) + ':' + value.slice(2);
+  input.value = value;
+
+  const match = value.match(/^(\d{2}):(\d{2})$/);
+  if (match) {
+    const min = parseInt(match[1]);
+    const sec = parseInt(match[2]);
+    if (sec < 60) {
+      const minutosDecimais = min + sec / 60;
+      const valor = minutosDecimais * 150;
+      document.getElementById('filmPreview').textContent = `Valor estimado: R$ ${valor.toFixed(2)}`;
+      return minutosDecimais;
+    }
+  }
+  document.getElementById('filmPreview').textContent = 'Formato inválido – use MM:SS';
+  return 0;
+}
+
+function updateVistoriaPreview() {
+  const m2 = Number(elements.metros.value || 0);
+  const mob = Number(elements.mobiliado.value || 0);
+  let valor = m2 * 1.6 + mob;
+  const minApplied = valor < 90;
+  if (minApplied) valor = 90;
+  document.getElementById('vistoriaPreview').textContent = minApplied ? 
+    "Valor mínimo aplicado: R$ 90,00 (imóvel de pequeno porte)" : `Valor estimado: R$ ${valor.toFixed(2)}`;
+}
+
+function updateFotosPreview() {
+  let qtd = Number(elements.comodos.value || 0);
+  let valor = qtd * 15;
+  if (valor < 80) valor = 80;
+  document.getElementById('fotosPreview').textContent = `Valor estimado: R$ ${valor.toFixed(2)} (mínimo R$80)`;
+}
+
+function getTipoVistoriaLabel(tipo) {
+  switch(tipo) {
+    case "entrada": return "Vistoria de Entrada";
+    case "saida_com_laudo": return "Vistoria de Saída com Laudo da Vistoria de Entrada";
+    case "saida_sem_laudo": return "Vistoria de Saída sem Laudo da Vistoria de Entrada";
+    default: return "Vistoria";
+  }
+}
+
+function calcular() {
+  resumo = "";
+  total = 0;
+
+  const km = Number(elements.km.value || 0);
+  const deslocamento = km > 10 ? (km - 10) * 2 : 0;
+  if (deslocamento > 0) {
+    resumo += "🚗 Deslocamento (acima de 10km): R$ " + deslocamento.toFixed(2) + "\n";
+    total += deslocamento;
+  }
+
+  let vistoriaFinal = 0;
+  let minApplied = false;
+  if (elements.chkVistoria.checked) {
+    let vistoriaBase = (Number(elements.metros.value || 0) * 1.6) + Number(elements.mobiliado.value || 0);
+    vistoriaFinal = vistoriaBase;
+    if (vistoriaFinal < 90) {
+      vistoriaFinal = 90;
+      minApplied = true;
+    }
+    if (currentClient && currentClient.type === "creditos") {
+      vistoriaFinal *= 0.85;
+    }
+    const tipoVistoria = getTipoVistoriaLabel(elements.tipoVistoria.value);
+    resumo += "🏠 " + tipoVistoria + ": R$ " + vistoriaFinal.toFixed(2);
+    if (minApplied) resumo += " (valor mínimo aplicado para imóvel pequeno)";
+    resumo += "\n";
+    total += vistoriaFinal;
+  }
+
+  if (elements.chkFotos.checked) {
+    let fotos = Number(elements.comodos.value || 0) * 15;
+    if (fotos < 80) fotos = 80;
+    resumo += "📸 Fotos do imóvel: R$ " + fotos.toFixed(2);
+    if (elements.comodosDesc.value.trim()) {
+      resumo += " (cômodos: " + elements.comodosDesc.value.trim() + ")";
+    }
+    resumo += "\n";
+    total += fotos;
+  }
+
+  if (elements.chkDrone.checked) {
+    let dronePreco = elements.chkFotos.checked ? 120 : 180;
+    resumo += "🚁 Drone: R$ " + dronePreco.toFixed(2);
+    if (elements.chkFotos.checked) resumo += " (desconto combo com Fotos do Imóvel)";
+    resumo += "\n";
+    total += dronePreco;
+  }
+
+  if (elements.chkFilm.checked) {
+    const match = elements.filmTempo.value.match(/^(\d{2}):(\d{2})$/);
+    let film = 0;
+    if (match) {
+      const min = parseInt(match[1]);
+      const sec = parseInt(match[2]);
+      if (sec < 60) {
+        const minutosDecimais = min + sec / 60;
+        film = minutosDecimais * 150;
+      }
+    }
+    const tempoStr = elements.filmTempo.value || "00:00";
+    resumo += `🎬 Filmmaker (${tempoStr}): R$ ${film.toFixed(2)}\n`;
+    total += film;
+  }
+
+  if (currentClient && currentClient.type === "pospago") {
+    total *= 1.1;
+  }
+
+  document.getElementById('resultado').innerHTML = 
+    "<pre style='white-space: pre-wrap;'>" + (resumo || "Nenhum serviço selecionado.") + "\n💰 <strong>TOTAL: R$ " + total.toFixed(2) + "</strong></pre>";
+}
+
+function incrementVistoriaCount() {
+  if (!currentClient) return;
+  
+  const now = new Date();
+  const currentMonth = getCurrentMonthYear();
+  const currentYear = String(now.getFullYear());
+  
+  if (!currentClient.vistoriasMonth) currentClient.vistoriasMonth = {};
+  if (!currentClient.vistoriasYear) currentClient.vistoriasYear = {};
+  
+  currentClient.vistoriasMonth[currentMonth] = (currentClient.vistoriasMonth[currentMonth] || 0) + 1;
+  currentClient.vistoriasYear[currentYear] = (currentClient.vistoriasYear[currentYear] || 0) + 1;
+  
+  const clientIndex = clients.findIndex(c => normalizePhone(c.telefone) === normalizePhone(currentClient.telefone));
+  if (clientIndex !== -1) {
+    clients[clientIndex] = currentClient;
+    localStorage.setItem("vistorimob_clients", JSON.stringify(clients));
+  }
+}
+
+function enviarWhats() {
+  if (total === 0) return alert("Nenhum serviço selecionado.");
+  
+  // Incrementar contador se houver vistoria
+  if (elements.chkVistoria.checked) {
+    incrementVistoriaCount();
+  }
+  
+  let detalhesExtras = "";
+  if (elements.chkFotos.checked && elements.comodosDesc.value.trim()) {
+    detalhesExtras += "\nCômodos para fotos: " + elements.comodosDesc.value.trim();
+  }
+
+  const texto = "📋 ORÇAMENTO VISTORIMOB\n\n" +
+    "Imobiliária: " + currentClient.name + "\n" +
+    "Telefone: " + elements.telefone.value + "\n" +
+    "Endereço Imobiliária: " + currentClient.endereco + "\n\n" +
+    "🏢 Imóvel:\n" + elements.endImovel.value + "\n" +
+    "Edifício: " + elements.edificio.value + " | Apto: " + elements.apto.value + " | Bloco: " + elements.bloco.value + "\n\n" +
+    "🔧 Serviços:\n" + resumo + detalhesExtras + "\n💰 TOTAL: R$ " + total.toFixed(2) +
+    "\n\nCondições comerciais conforme acordo com a imobiliária.";
+  window.open("https://wa.me/5527999024038?text=" + encodeURIComponent(texto), "_blank");
+}
+
+function enterAdmin() {
+  if (document.getElementById("adminPass").value === ADMIN_PASSWORD) {
+    document.getElementById("adminPanel").style.display = "block";
+    document.getElementById("adminAccess").style.display = "none";
+    loadClients();
+  } else {
+    alert("Senha incorreta!");
+  }
+}
+
+function exitAdminMode() {
+  document.getElementById("adminPanel").style.display = "none";
+  document.getElementById("adminAccess").style.display = "block";
+  document.getElementById("adminPass").value = "";
+}
+
+function getTypeLabel(type) {
+  switch(type) {
+    case "creditos": return "Com créditos (15% desconto)";
+    case "pospago": return "Pós-pago 7 dias (+10%)";
+    case "avista": return "À vista";
+    default: return type;
+  }
+}
+
+function getClientStats(client) {
+  const now = new Date();
+  const currentMonth = getCurrentMonthYear();
+  const currentYear = String(now.getFullYear());
+  
+  const monthCount = (client.vistoriasMonth && client.vistoriasMonth[currentMonth]) || 0;
+  const yearCount = (client.vistoriasYear && client.vistoriasYear[currentYear]) || 0;
+  
+  return { monthCount, yearCount, currentMonth, currentYear };
+}
+
+function loadClients() {
+  clients = JSON.parse(localStorage.getItem("vistorimob_clients") || "[]");
+  const container = document.getElementById("clientList");
+  
+  if (clients.length === 0) {
+    container.innerHTML = "<p>Nenhum cliente cadastrado.</p>";
+    return;
+  }
+  
+  container.innerHTML = "";
+  
+  clients.forEach((client, i) => {
+    const stats = getClientStats(client);
+    
+    const div = document.createElement("div");
+    div.className = "client-item";
+    div.innerHTML = `
+      <strong>${client.name}</strong><br>
+      Tel: ${client.telefone}<br>
+      Tipo: ${getTypeLabel(client.type)}<br>
+      <div class="client-stats">
+        📊 <strong>Vistorias:</strong><br>
+        Mês atual (${stats.currentMonth}): ${stats.monthCount}<br>
+        Ano ${stats.currentYear}: ${stats.yearCount}
+      </div>
+    `;
+    
+    const btnReset = document.createElement("button");
+    btnReset.textContent = "🔄 Reiniciar Contador";
+    btnReset.className = "btn-warning";
+    btnReset.style.fontSize = "14px";
+    btnReset.style.padding = "8px 12px";
+    btnReset.style.margin = "5px";
+    btnReset.onclick = () => resetClientStats(i);
+    
+    const btnEditType = document.createElement("button");
+    btnEditType.textContent = "✏️ Tipo Pagamento";
+    btnEditType.style.fontSize = "14px";
+    btnEditType.style.padding = "8px 12px";
+    btnEditType.style.margin = "5px";
+    btnEditType.style.background = "#17a2b8";
+    btnEditType.style.color = "#fff";
+    btnEditType.style.border = "none";
+    btnEditType.style.borderRadius = "6px";
+    btnEditType.style.cursor = "pointer";
+    btnEditType.onclick = () => editClientType(i);
+    
+    const btnDel = document.createElement("button");
+    btnDel.textContent = "🗑️ Excluir";
+    btnDel.className = "btn-cancel";
+    btnDel.style.fontSize = "14px";
+    btnDel.style.padding = "8px 12px";
+    btnDel.style.margin = "5px";
+    btnDel.onclick = () => {
+      if (confirm(`Excluir cliente "${client.name}"?`)) {
+        clients.splice(i, 1);
+        localStorage.setItem("vistorimob_clients", JSON.stringify(clients));
+        loadClients();
+      }
+    };
+    
+    div.appendChild(btnReset);
+    div.appendChild(btnEditType);
+    div.appendChild(btnDel);
+    container.appendChild(div);
+  });
+}
+
+function resetClientStats(index) {
+  if (confirm('Reiniciar contadores deste cliente?')) {
+    clients[index].vistoriasMonth = {};
+    clients[index].vistoriasYear = {};
+    localStorage.setItem("vistorimob_clients", JSON.stringify(clients));
+    loadClients();
+    alert('✅ Contadores reiniciados!');
+  }
+}
+
+function editClientType(index) {
+  const client = clients[index];
+  const currentType = client.type || 'avista';
+  
+  const typeOptions = {
+    'avista': 'À vista (sem alteração)',
+    'creditos': 'Com créditos (15% desconto na vistoria)',
+    'pospago': 'Pós-pago 7 dias (+10% no total)'
+  };
+  
+  let message = `Selecione o tipo de pagamento para "${client.name}":\n\n`;
+  message += '1 - À vista (sem alteração)\n';
+  message += '2 - Com créditos (15% desconto na vistoria)\n';
+  message += '3 - Pós-pago 7 dias (+10% no total)\n\n';
+  message += `Tipo atual: ${typeOptions[currentType]}`;
+  
+  const choice = prompt(message, currentType === 'creditos' ? '2' : currentType === 'pospago' ? '3' : '1');
+  
+  if (choice === null) return; // Cancelou
+  
+  let newType = 'avista';
+  if (choice === '2') newType = 'creditos';
+  else if (choice === '3') newType = 'pospago';
+  
+  clients[index].type = newType;
+  localStorage.setItem("vistorimob_clients", JSON.stringify(clients));
+  loadClients();
+  alert(`✅ Tipo de pagamento atualizado para: ${typeOptions[newType]}`);
+}
+
+function resetAllStats() {
+  if (confirm('⚠️ ATENÇÃO: Isso irá reiniciar os contadores de TODOS os clientes. Deseja continuar?')) {
+    clients.forEach(client => {
+      client.vistoriasMonth = {};
+      client.vistoriasYear = {};
+    });
+    localStorage.setItem("vistorimob_clients", JSON.stringify(clients));
+    loadClients();
+    alert('✅ Todos os contadores foram reiniciados!');
+  }
+}
+
+function updateCurrentDisplays() {
+  const span = document.getElementById("currentClientSpan");
+  if (currentClient) {
+    span.textContent = currentClient.name;
+  } else {
+    span.textContent = "Novo Cliente";
+  }
+}
+
+window.addEventListener("load", () => {
+  clients = JSON.parse(localStorage.getItem("vistorimob_clients") || "[]");
+  updateCurrentDisplays();
+});
+</script>
+
+</body>
+</html>
